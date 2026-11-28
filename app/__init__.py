@@ -13,7 +13,7 @@ from app.config import Config
 from app.metrics import AppMetrics
 from app.repository import SnapshotRepository, create_repository, utcnow
 from app.service import WeatherService
-from app.weather import OpenMeteoClient, WeatherClient
+from app.weather import WeatherApiClient, WeatherClient
 
 log = logging.getLogger(__name__)
 
@@ -49,6 +49,9 @@ def create_app(
         level=config.log_level,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
+    # urllib3 logs every request URL at DEBUG level - and the WeatherAPI.com
+    # key travels in the URL. Keep it quiet even when LOG_LEVEL=DEBUG.
+    logging.getLogger("urllib3").setLevel(logging.WARNING)
 
     app = Flask(__name__)
     # No request bodies are accepted anywhere; cap them anyway.
@@ -56,7 +59,7 @@ def create_app(
     app.json.sort_keys = False
 
     repository = repository or create_repository(config)
-    client = client or OpenMeteoClient(
+    client = client or WeatherApiClient(
         base_url=config.weather_api_url,
         api_key=config.weather_api_key,
         timeout_seconds=config.http_timeout_seconds,
@@ -115,4 +118,9 @@ def create_app(
         getattr(repository, "backend", "custom"),
         config.cache_ttl_seconds,
     )
+    if not config.weather_api_key:
+        log.warning(
+            "WEATHER_API_KEY is not set: /health and /ready work, "
+            "but weather requests will answer 503"
+        )
     return app

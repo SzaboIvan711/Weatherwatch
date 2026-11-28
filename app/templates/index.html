@@ -58,7 +58,7 @@
         <li>15-min Cache</li>
         <li>PostgreSQL</li>
       </ul>
-      <p>{{ attribution }}{% if result %} · abgerufen {{ result.snapshot.fetched_at.strftime('%Y-%m-%d %H:%M') }} UTC ({{ result.source }}){% endif %} · Version {{ version }}</p>
+      <p><a href="https://www.weatherapi.com/" title="Free Weather API" rel="noopener noreferrer">{{ attribution }}</a>{% if result %} · abgerufen {{ result.snapshot.fetched_at.strftime('%Y-%m-%d %H:%M') }} UTC ({{ result.source }}){% endif %} · Version {{ version }}</p>
     </footer>
   </main>
 </body>

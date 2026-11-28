@@ -33,8 +33,11 @@ services:
       # One process, several threads (see gunicorn.conf.py / ADR 0004).
       - key: GUNICORN_WORKERS
         value: "1"
-      # Secrets are NOT declared here. Optional, set in the Render dashboard
-      # (Environment -> Add Environment Variable) if you use them:
-      #   DATABASE_URL     external Postgres; unset => in-memory cache (ADR 0001)
-      #   WEATHER_API_KEY  only for the commercial Open-Meteo API
+      # Secret: WeatherAPI.com key. "sync: false" declares the variable
+      # WITHOUT a value - the value is entered once in the Render dashboard
+      # (Environment) and never appears in the repository.
+      - key: WEATHER_API_KEY
+        sync: false
+      # Optional, also set only in the dashboard:
+      #   DATABASE_URL  external Postgres; unset => in-memory cache (ADR 0001)
       # RENDER_GIT_COMMIT is set by Render itself and shown in /health.

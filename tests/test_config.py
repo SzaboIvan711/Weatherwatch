@@ -23,7 +23,7 @@ def test_values_are_read_from_environment():
             "APP_VERSION": "1.2.3",
             "GIT_COMMIT": "deadbeef",
             "LOG_LEVEL": "debug",
-            "WEATHER_API_URL": "https://customer-api.open-meteo.com/v1/forecast",
+            "WEATHER_API_URL": "https://api.weatherapi.com/v1/forecast.json",
             "WEATHER_API_KEY": "  key  ",
             "CACHE_TTL_SECONDS": "60",
             "HTTP_TIMEOUT_SECONDS": "2.5",

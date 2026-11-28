@@ -1,12 +1,19 @@
-"""Client for the Open-Meteo forecast API.
+"""Client for the WeatherAPI.com forecast endpoint.
+
+One request (forecast.json) returns the current conditions and the daily
+forecast. Authentication is the API key in the `key` query parameter; the
+rate limit is counted per key, not per IP address (see ADR 0005).
 
 Robustness rules for the external dependency:
+- without a configured key no request is sent at all,
 - every request has a connect and a read timeout,
-- transient failures (connection errors, 502/503/504, 429) are retried twice
+- transient failures (connection errors, 502/503/504) are retried once
   with exponential backoff,
 - anything unexpected becomes a WeatherProviderError, which the service layer
   turns into "serve the last cached value" or a clean 503,
-- the optional API key is never written to logs or exception messages.
+- the API key is never written to logs or exception messages: requests puts
+  the full URL (including ?key=...) into its exception texts, so only the
+  exception type is logged.
 """
 
 from __future__ import annotations
@@ -23,23 +30,12 @@ from app.models import CurrentWeather, DailyForecast, WeatherReport
 
 log = logging.getLogger(__name__)
 
-FORECAST_DAYS = 7
+# The free WeatherAPI.com plan delivers today plus two more days.
+FORECAST_DAYS = 3
 
-CURRENT_FIELDS = (
-    "temperature_2m",
-    "apparent_temperature",
-    "relative_humidity_2m",
-    "precipitation",
-    "wind_speed_10m",
-    "weather_code",
-)
-DAILY_FIELDS = (
-    "weather_code",
-    "temperature_2m_min",
-    "temperature_2m_max",
-    "precipitation_sum",
-    "precipitation_probability_max",
-)
+# HTTP status codes with which WeatherAPI.com rejects the key itself:
+# 401 = key missing/invalid, 403 = monthly quota exceeded or key disabled.
+KEY_REJECTED = {401, 403}
 
 
 class WeatherProviderError(RuntimeError):
@@ -69,11 +65,11 @@ def _build_session(retries: int) -> requests.Session:
     return session
 
 
-class OpenMeteoClient:
+class WeatherApiClient:
     def __init__(
         self,
         base_url: str,
-        api_key: str | None = None,
+        api_key: str | None,
         timeout_seconds: float = 5.0,
         session: requests.Session | None = None,
         retries: int = 1,
@@ -85,29 +81,36 @@ class OpenMeteoClient:
         self._session = session or _build_session(retries)
 
     def _params(self, location: Location) -> dict[str, Any]:
-        params: dict[str, Any] = {
-            "latitude": location.latitude,
-            "longitude": location.longitude,
-            "current": ",".join(CURRENT_FIELDS),
-            "daily": ",".join(DAILY_FIELDS),
-            "timezone": "Europe/Zurich",
-            "forecast_days": FORECAST_DAYS,
+        return {
+            "key": self._api_key,
+            "q": f"{location.latitude},{location.longitude}",
+            "days": FORECAST_DAYS,
+            "lang": "de",
+            "aqi": "no",
+            "alerts": "no",
         }
-        if self._api_key:
-            params["apikey"] = self._api_key
-        return params
 
     def fetch(self, location: Location) -> WeatherReport:
+        if not self._api_key:
+            log.error("WEATHER_API_KEY is not set, cannot query the weather API")
+            raise WeatherProviderError("WEATHER_API_KEY not configured")
+
         try:
             response = self._session.get(
                 self._base_url, params=self._params(location), timeout=self._timeout
             )
         except requests.RequestException as exc:
-            # Only the exception type: the message of a requests exception can
-            # contain the full URL including the apikey query parameter.
+            # Only the exception type: the message contains the URL with the key.
             log.warning("upstream request failed for %s: %s", location.slug, type(exc).__name__)
             raise WeatherProviderError(f"upstream unreachable ({type(exc).__name__})") from None
 
+        if response.status_code in KEY_REJECTED:
+            log.error(
+                "upstream rejected the API key (HTTP %s): key invalid, disabled "
+                "or monthly quota exceeded",
+                response.status_code,
+            )
+            raise WeatherProviderError(f"API key rejected (HTTP {response.status_code})")
         if response.status_code != 200:
             log.warning("upstream returned HTTP %s for %s", response.status_code, location.slug)
             raise WeatherProviderError(f"upstream returned HTTP {response.status_code}")
@@ -131,50 +134,58 @@ def _code(value: Any) -> int | None:
     if value is None:
         return None
     if isinstance(value, bool) or not isinstance(value, int | float):
-        raise TypeError(f"expected a weather code, got {type(value).__name__}")
+        raise TypeError(f"expected a condition code, got {type(value).__name__}")
     return int(value)
 
 
+def _condition(block: dict[str, Any]) -> tuple[int | None, str | None]:
+    condition = block.get("condition") or {}
+    if not isinstance(condition, dict):
+        raise TypeError("condition must be an object")
+    text = condition.get("text")
+    if text is not None and not isinstance(text, str):
+        raise TypeError("condition.text must be a string")
+    return _code(condition.get("code")), (text.strip() if text else None)
+
+
 def parse_report(payload: Any) -> WeatherReport:
-    """Turn the raw Open-Meteo JSON into domain objects, validating the shape."""
+    """Turn the raw WeatherAPI.com JSON into domain objects, validating the shape."""
     if not isinstance(payload, dict):
         raise TypeError("payload must be an object")
     current = payload["current"]
-    daily = payload["daily"]
+    days = payload["forecast"]["forecastday"]
+    if not isinstance(current, dict):
+        raise TypeError("current must be an object")
+    if not isinstance(days, list):
+        raise TypeError("forecast.forecastday must be a list")
 
+    code, text = _condition(current)
     report_current = CurrentWeather(
-        observed_at=str(current["time"]),
-        temperature_c=_num(current.get("temperature_2m")),
-        apparent_temperature_c=_num(current.get("apparent_temperature")),
-        humidity_pct=_num(current.get("relative_humidity_2m")),
-        precipitation_mm=_num(current.get("precipitation")),
-        wind_speed_kmh=_num(current.get("wind_speed_10m")),
-        weather_code=_code(current.get("weather_code")),
+        observed_at=str(current["last_updated"]),
+        temperature_c=_num(current.get("temp_c")),
+        apparent_temperature_c=_num(current.get("feelslike_c")),
+        humidity_pct=_num(current.get("humidity")),
+        precipitation_mm=_num(current.get("precip_mm")),
+        wind_speed_kmh=_num(current.get("wind_kph")),
+        weather_code=code,
+        condition=text,
     )
 
-    dates = daily["time"]
-    if not isinstance(dates, list):
-        raise TypeError("daily.time must be a list")
-
-    def column(name: str) -> list[Any]:
-        values = daily.get(name) or [None] * len(dates)
-        if len(values) != len(dates):
-            raise ValueError(f"daily.{name} has the wrong length")
-        return values
-
-    mins, maxs = column("temperature_2m_min"), column("temperature_2m_max")
-    rain, prob = column("precipitation_sum"), column("precipitation_probability_max")
-    codes = column("weather_code")
-
-    days = [
-        DailyForecast(
-            date=str(dates[i]),
-            temperature_min_c=_num(mins[i]),
-            temperature_max_c=_num(maxs[i]),
-            precipitation_sum_mm=_num(rain[i]),
-            precipitation_probability_pct=_num(prob[i]),
-            weather_code=_code(codes[i]),
+    daily = []
+    for entry in days:
+        day = entry["day"]
+        if not isinstance(day, dict):
+            raise TypeError("forecastday.day must be an object")
+        day_code, day_text = _condition(day)
+        daily.append(
+            DailyForecast(
+                date=str(entry["date"]),
+                temperature_min_c=_num(day.get("mintemp_c")),
+                temperature_max_c=_num(day.get("maxtemp_c")),
+                precipitation_sum_mm=_num(day.get("totalprecip_mm")),
+                precipitation_probability_pct=_num(day.get("daily_chance_of_rain")),
+                weather_code=day_code,
+                condition=day_text,
+            )
         )
-        for i in range(len(dates))
-    ]
-    return WeatherReport(current=report_current, daily=days)
+    return WeatherReport(current=report_current, daily=daily)

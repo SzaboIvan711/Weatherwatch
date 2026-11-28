@@ -19,7 +19,7 @@ def test_weather_defaults_to_chur(client, fake_client):
     assert data["current"]["description"] == "Bedeckt"
     assert data["source"] == "upstream"
     assert data["stale"] is False
-    assert "Open-Meteo" in data["attribution"]
+    assert "WeatherAPI.com" in data["attribution"]
     assert fake_client.calls == ["chur"]
 
 
@@ -97,11 +97,12 @@ def test_forecast_defaults_to_three_days(client):
     assert data["days"][0]["description"] == "Leichter Regen"
 
 
-def test_forecast_accepts_up_to_seven_days(client):
-    assert len(client.get("/api/forecast?days=7").get_json()["days"]) == 7
+def test_forecast_accepts_up_to_three_days(client):
+    assert len(client.get("/api/forecast?days=1").get_json()["days"]) == 1
+    assert len(client.get("/api/forecast?days=3").get_json()["days"]) == 3
 
 
-@pytest.mark.parametrize("days", ["0", "8", "abc", "-1", "2.5"])
+@pytest.mark.parametrize("days", ["0", "4", "abc", "-1", "2.5"])
 def test_forecast_rejects_invalid_days(client, days):
     response = client.get(f"/api/forecast?days={days}")
     assert response.status_code == 400
@@ -134,7 +135,7 @@ def test_index_renders_weather_page(client):
     page = response.get_data(as_text=True)
     assert "Wetter in Chur" in page
     assert "Bedeckt" in page
-    assert "Open-Meteo" in page
+    assert "WeatherAPI.com" in page
 
 
 def test_index_with_unknown_city_falls_back_to_default(client):

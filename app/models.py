@@ -2,6 +2,8 @@
 
 The same dict shape is used for the API responses and for the JSONB payload
 in Postgres, so a snapshot written today can be read back unchanged later.
+New fields get a default, so snapshots stored by an older version (without
+that field) still load.
 """
 
 from __future__ import annotations
@@ -10,44 +12,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from typing import Any
 
-# WMO weather interpretation codes, as used by Open-Meteo.
-# https://open-meteo.com/en/docs (section "WMO Weather interpretation codes")
-WEATHER_CODES: dict[int, str] = {
-    0: "Klar",
-    1: "Überwiegend klar",
-    2: "Teilweise bewölkt",
-    3: "Bedeckt",
-    45: "Nebel",
-    48: "Nebel mit Reifansatz",
-    51: "Leichter Nieselregen",
-    53: "Nieselregen",
-    55: "Starker Nieselregen",
-    56: "Leichter gefrierender Nieselregen",
-    57: "Gefrierender Nieselregen",
-    61: "Leichter Regen",
-    63: "Regen",
-    65: "Starker Regen",
-    66: "Leichter gefrierender Regen",
-    67: "Gefrierender Regen",
-    71: "Leichter Schneefall",
-    73: "Schneefall",
-    75: "Starker Schneefall",
-    77: "Schneegriesel",
-    80: "Leichte Regenschauer",
-    81: "Regenschauer",
-    82: "Heftige Regenschauer",
-    85: "Leichte Schneeschauer",
-    86: "Schneeschauer",
-    95: "Gewitter",
-    96: "Gewitter mit leichtem Hagel",
-    99: "Gewitter mit Hagel",
-}
-
-
-def describe(code: int | None) -> str:
-    if code is None:
-        return "Unbekannt"
-    return WEATHER_CODES.get(code, "Unbekannt")
+UNKNOWN_CONDITION = "Unbekannt"
 
 
 @dataclass(frozen=True)
@@ -59,10 +24,12 @@ class CurrentWeather:
     precipitation_mm: float | None
     wind_speed_kmh: float | None
     weather_code: int | None
+    # Human-readable condition in German, as delivered by the weather API.
+    condition: str | None = None
 
     @property
     def description(self) -> str:
-        return describe(self.weather_code)
+        return self.condition or UNKNOWN_CONDITION
 
     def to_dict(self) -> dict[str, Any]:
         return {**asdict(self), "description": self.description}
@@ -76,10 +43,11 @@ class DailyForecast:
     precipitation_sum_mm: float | None
     precipitation_probability_pct: float | None
     weather_code: int | None
+    condition: str | None = None
 
     @property
     def description(self) -> str:
-        return describe(self.weather_code)
+        return self.condition or UNKNOWN_CONDITION
 
     def to_dict(self) -> dict[str, Any]:
         return {**asdict(self), "description": self.description}
