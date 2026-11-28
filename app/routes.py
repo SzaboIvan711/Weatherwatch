@@ -8,14 +8,15 @@ from flask import Blueprint, current_app, jsonify, render_template, request
 from app.locations import LOCATIONS, Location, UnknownLocationError, resolve
 from app.repository import RepositoryError
 from app.service import WeatherResult, WeatherService, WeatherUnavailableError
+from app.weather import FORECAST_DAYS
 
 log = logging.getLogger(__name__)
 
 bp = Blueprint("main", __name__)
 
-ATTRIBUTION = "Weather data by Open-Meteo.com (CC BY 4.0)"
+ATTRIBUTION = "Powered by WeatherAPI.com"
 DEFAULT_FORECAST_DAYS = 3
-MAX_FORECAST_DAYS = 7
+MAX_FORECAST_DAYS = FORECAST_DAYS  # free plan: 3 days
 DEFAULT_HISTORY_LIMIT = 20
 MAX_HISTORY_LIMIT = 100
 

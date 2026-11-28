@@ -13,7 +13,7 @@ from app.repository import InMemorySnapshotRepository
 from app.weather import WeatherProviderError
 
 
-def make_report(temperature: float = 4.5, days: int = 7) -> WeatherReport:
+def make_report(temperature: float = 4.5, days: int = 3) -> WeatherReport:
     return WeatherReport(
         current=CurrentWeather(
             observed_at="2026-11-15T15:00",
@@ -22,7 +22,8 @@ def make_report(temperature: float = 4.5, days: int = 7) -> WeatherReport:
             humidity_pct=80.0,
             precipitation_mm=0.0,
             wind_speed_kmh=12.0,
-            weather_code=3,
+            weather_code=1006,
+            condition="Bedeckt",
         ),
         daily=[
             DailyForecast(
@@ -31,7 +32,8 @@ def make_report(temperature: float = 4.5, days: int = 7) -> WeatherReport:
                 temperature_max_c=6.0 + i,
                 precipitation_sum_mm=0.4,
                 precipitation_probability_pct=30.0,
-                weather_code=61,
+                weather_code=1183,
+                condition="Leichter Regen",
             )
             for i in range(days)
         ],
@@ -39,7 +41,7 @@ def make_report(temperature: float = 4.5, days: int = 7) -> WeatherReport:
 
 
 class FakeClient:
-    """Stands in for OpenMeteoClient; counts calls and can be told to fail."""
+    """Stands in for WeatherApiClient; counts calls and can be told to fail."""
 
     def __init__(self) -> None:
         self.calls: list[str] = []

@@ -64,5 +64,5 @@ def test_history_delegates_to_repository():
     assert service.history(LOCATIONS["chur"], 5) == []
 
 
-def test_make_report_helper_has_seven_days():
-    assert len(make_report().daily) == 7
+def test_make_report_helper_has_three_days():
+    assert len(make_report().daily) == 3

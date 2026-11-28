@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
-DEFAULT_WEATHER_API_URL = "https://api.open-meteo.com/v1/forecast"
+DEFAULT_WEATHER_API_URL = "https://api.weatherapi.com/v1/forecast.json"
 
 
 class ConfigError(ValueError):
@@ -73,7 +73,8 @@ class Config:
     commit: str
     log_level: str
     weather_api_url: str = DEFAULT_WEATHER_API_URL
-    # Secret. Never log it, never put it into a URL that is logged.
+    # Secret (WeatherAPI.com key). Never log it, never put it into a URL
+    # that is logged. Without it the app starts, but cannot fetch weather.
     weather_api_key: str | None = None
     cache_ttl_seconds: int = 900
     http_timeout_seconds: float = 5.0
