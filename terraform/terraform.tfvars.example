@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars to override defaults (terraform.tfvars is git-ignored).
+# cp terraform.tfvars.example terraform.tfvars
+
+name        = "weatherwatch-tf"
+image       = "weatherwatch:local"
+host_port   = 8080
+app_version = "1.0.0-iac"
+log_level   = "INFO"
