@@ -1,0 +1,16 @@
+# Non-secret configuration (twelve-factor: config in the environment).
+# Secrets (database password, optional API key) live in Kubernetes Secrets
+# that are created by "make k8s-secret" and never committed.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: weatherwatch-config
+  namespace: weatherwatch
+  labels:
+    app.kubernetes.io/part-of: weatherwatch
+data:
+  LOG_LEVEL: "INFO"
+  CACHE_TTL_SECONDS: "900"
+  DEFAULT_CITY: "chur"
+  DB_USER: "weatherwatch"
+  DB_NAME: "weatherwatch"

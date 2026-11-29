@@ -1,0 +1,19 @@
+# Stable in-cluster address, load-balances over all READY pods.
+# DNS: weatherwatch.weatherwatch.svc.cluster.local
+apiVersion: v1
+kind: Service
+metadata:
+  name: weatherwatch
+  namespace: weatherwatch
+  labels:
+    app.kubernetes.io/name: weatherwatch
+    app.kubernetes.io/part-of: weatherwatch
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: weatherwatch
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8000
+      protocol: TCP

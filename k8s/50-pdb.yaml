@@ -1,0 +1,15 @@
+# At least one application pod stays available during voluntary disruptions
+# (kubectl drain, node maintenance).
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: weatherwatch
+  namespace: weatherwatch
+  labels:
+    app.kubernetes.io/name: weatherwatch
+    app.kubernetes.io/part-of: weatherwatch
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: weatherwatch
