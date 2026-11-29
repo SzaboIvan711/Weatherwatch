@@ -1,0 +1,23 @@
+# Only the application pods may talk to the database. Enforced by CNI plugins
+# that implement NetworkPolicy (kindnet does since kind v0.24); without such a
+# plugin the policy is accepted but has no effect.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: weatherwatch-db-ingress
+  namespace: weatherwatch
+  labels:
+    app.kubernetes.io/part-of: weatherwatch
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: weatherwatch-db
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: weatherwatch
+      ports:
+        - protocol: TCP
+          port: 5432

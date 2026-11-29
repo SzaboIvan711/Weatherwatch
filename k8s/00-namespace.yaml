@@ -1,0 +1,17 @@
+# Dedicated namespace; "kubectl delete namespace weatherwatch" removes
+# everything. Files are numbered so that "kubectl apply -f k8s/" creates the
+# namespace first.
+#
+# Pod Security Admission "restricted": the API server rejects any pod in this
+# namespace that runs as root, keeps Linux capabilities, allows privilege
+# escalation or runs without a seccomp profile.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: weatherwatch
+  labels:
+    app.kubernetes.io/part-of: weatherwatch
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

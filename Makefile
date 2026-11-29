@@ -9,6 +9,10 @@ CLUSTER    ?= weatherwatch
 NAMESPACE  ?= weatherwatch
 COMPOSE_MON = docker compose -f docker-compose.yml -f docker-compose.monitoring.yml
 
+# WeatherAPI key from .env; do not print it.
+WEATHER_API_KEY ?= $(shell sed -n 's/^WEATHER_API_KEY=//p' .env 2>/dev/null)
+export WEATHER_API_KEY
+
 .PHONY: help install run test cov lint fmt check build whoami up down \
         monitoring-up monitoring-down load smoke trivy \
         tf-init tf-apply tf-destroy \
@@ -98,6 +102,14 @@ k8s-secret: ## Legt das DB-Secret mit Zufallspasswort an (idempotent)
 	  && echo "secret weatherwatch-db exists, keeping it" \
 	  || kubectl -n $(NAMESPACE) create secret generic weatherwatch-db \
 	       --from-literal=POSTGRES_PASSWORD="$$(openssl rand -hex 24)"
+	 @# Create WeatherAPI Secret without exposing the key in command arguments.
+	@if [ -n "$$WEATHER_API_KEY" ]; then \
+	  printf '%s' "$$WEATHER_API_KEY" | kubectl -n $(NAMESPACE) create secret generic weatherwatch-api \
+	    --from-file=WEATHER_API_KEY=/dev/stdin --dry-run=client -o yaml | kubectl apply -f - ; \
+	else \
+	  echo "ERROR: WEATHER_API_KEY missing"; exit 1; \
+	fi
+
 
 k8s-deploy: k8s-secret ## Wendet alle Manifeste an und wartet auf den Rollout
 	kubectl apply -f k8s/

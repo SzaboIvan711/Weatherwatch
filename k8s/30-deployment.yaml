@@ -1,0 +1,131 @@
+# The application: two replicas, zero-downtime rolling updates.
+#
+# Zero downtime comes from four settings working together:
+#   maxUnavailable: 0   never fewer ready pods than desired during an update
+#   readinessProbe      a new pod gets traffic only once /ready is 200
+#   preStop sleep       the old pod keeps serving until the Service has removed
+#                       it from its endpoints, then gunicorn drains (SIGTERM)
+#   PodDisruptionBudget (50-pdb.yaml) protects against voluntary evictions
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weatherwatch
+  namespace: weatherwatch
+  labels:
+    app.kubernetes.io/name: weatherwatch
+    app.kubernetes.io/part-of: weatherwatch
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  minReadySeconds: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: weatherwatch
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: weatherwatch
+        app.kubernetes.io/part-of: weatherwatch
+      annotations:
+        # Discovery hint for a cluster-internal Prometheus (not part of the
+        # kind setup; the monitoring stack runs via Compose, see MONITORING.md).
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: /metrics
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Spread the replicas over the two worker nodes when possible.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: weatherwatch
+      containers:
+        - name: weatherwatch
+          image: weatherwatch:local
+          # Use the image loaded with "kind load docker-image" instead of
+          # pulling from a registry.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: weatherwatch-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: weatherwatch-db
+                  key: POSTGRES_PASSWORD
+            # $(VAR) expands the variables defined above; the password is
+            # hex (make k8s-secret), so it needs no URL escaping.
+            - name: DATABASE_URL
+              value: postgresql://$(DB_USER):$(DB_PASSWORD)@weatherwatch-db:5432/$(DB_NAME)
+            # Optional: only needed for the commercial Open-Meteo API.
+            - name: WEATHER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: weatherwatch-api
+                  key: WEATHER_API_KEY
+                  optional: true
+          readinessProbe:
+            # Readiness = "may receive traffic": checks the database.
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            # Liveness = "is the process alive": never checks the database,
+            # otherwise a slow database would cause a restart loop.
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            # gunicorn needs a writable temp dir for worker heartbeats.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
