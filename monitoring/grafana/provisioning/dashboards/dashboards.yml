@@ -1,0 +1,14 @@
+# Grafana loads every *.json dashboard under the path on start and keeps
+# watching it. The JSON in the repository is the source of truth.
+apiVersion: 1
+
+providers:
+  - name: WeatherWatch
+    orgId: 1
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards
+      foldersFromFilesStructure: false

@@ -1,0 +1,13 @@
+# Grafana datasource provisioning. The fixed uid lets the provisioned
+# dashboard reference this datasource without manual selection.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    # Compose service name; NOT localhost (that would be the Grafana container).
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
