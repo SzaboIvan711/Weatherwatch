@@ -76,8 +76,8 @@ Positiv:
   keinen Einfluss mehr.
 - Die Projektanforderung „API-Schlüssel als Secret“ ist echt umgesetzt und in
   allen vier Umgebungen nachvollziehbar.
-- Weiterhin ein Aufruf pro Ort und Cache-Periode für aktuelle Werte und
-  Vorhersage.
+- Ein API-Aufruf liefert aktuelle Werte und Vorhersage gemeinsam. Der Cache reduziert die Anzahl externer Aufrufe;
+  bei gleichzeitigen Anfragen aus verschiedenen Replikaten können jedoch zusätzliche Aufrufe entstehen.
 - Gespeicherte Snapshots aus der Open-Meteo-Zeit bleiben lesbar (neue Felder
   haben Defaults).
 
