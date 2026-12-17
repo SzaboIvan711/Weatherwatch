@@ -58,58 +58,75 @@ Eine ausführliche Darstellung befindet sich unter [Architektur](docs/architektu
 
 ### Voraussetzungen
 
-- Python 3.12 oder 3.13
-- Git und Make
-- Ein API-Schlüssel von WeatherAPI.com
-- Optional: Docker und Docker Compose für den Containerbetrieb
+- Git
+- Docker mit Docker Compose v2 (empfohlener Weg)
+- Ein kostenloser API-Schlüssel von [WeatherAPI.com](https://www.weatherapi.com/signup.aspx)
+- Nur für den Start ohne Docker: Python 3.12 oder 3.13 und Make
 
-Repository klonen:
+### Schnellstart mit Docker Compose
+
+1. Repository klonen:
+
+   ```bash
+   git clone https://github.com/SzaboIvan711/Weatherwatch.git
+   cd Weatherwatch
+   ```
+
+2. Konfigurationsdatei aus der Vorlage anlegen und den API-Schlüssel eintragen:
+
+   ```bash
+   cp .env.example .env
+   nano .env        # Zeile WEATHER_API_KEY= ergänzen, z. B. WEATHER_API_KEY=abc123...
+   ```
+
+   `.env` ist in `.gitignore` eingetragen und wird nie committet. Alle anderen
+   Werte in der Datei haben lauffähige Standardwerte für die lokale Umgebung.
+
+3. Anwendung und PostgreSQL starten:
+
+   ```bash
+   docker compose up --build
+   ```
+
+   Der Befehl läuft im Vordergrund und zeigt die Logs. Fertig ist der Start,
+   wenn `web` und `db` als `healthy` gelten (prüfbar mit `docker compose ps`).
+
+4. In einem **zweiten Terminal** im selben Verzeichnis prüfen:
+
+   ```bash
+   curl http://localhost:8000/health
+   # {"status":"ok","version":"1.0.0-local","commit":"unknown"}
+   make smoke       # vollständiger Smoke-Test, endet mit "SMOKE TEST PASSED"
+   ```
+
+   Die Weboberfläche ist unter <http://localhost:8000> erreichbar.
+
+5. Stoppen: im ersten Terminal `Ctrl+C`, danach
+
+   ```bash
+   docker compose down        # Datenbank-Volume bleibt erhalten
+   docker compose down -v     # Volume und damit alle gespeicherten Daten löschen
+   ```
+
+Alternativ startet `docker compose up --build -d` im Hintergrund; dann laufen
+die Prüfungen aus Schritt 4 im selben Terminal, die Logs zeigt
+`docker compose logs -f web`.
+
+Ohne `WEATHER_API_KEY` startet die Anwendung ebenfalls (`/health` und `/ready`
+liefern 200), Wetteranfragen antworten dann aber mit `503`.
+
+### Start ohne Docker (Entwicklung, In-Memory-Speicher)
 
 ```bash
-git clone git@github.com:SzaboIvan711/Weatherwatch.git
-cd Weatherwatch
-```
-
-Abhängigkeiten installieren:
-
-```bash
+python3 -m venv .venv
+source .venv/bin/activate
 make install
+export WEATHER_API_KEY=<Ihr-Schlüssel>
+make run         # http://localhost:8000
 ```
 
-Für den Abruf echter Wetterdaten muss die Umgebungsvariable `WEATHER_API_KEY` gesetzt sein. Der Schlüssel darf nicht im Repository gespeichert werden.
-
-Anwendung starten:
-
-```bash
-make run
-```
-
-Die Anwendung ist anschliessend unter http://localhost:8000 erreichbar.
-
-Beispiel für einen Health Check:
-
-```bash
-curl http://localhost:8000/health
-```
-
-### Start mit Docker Compose
-
-Für Docker Compose werden die erforderlichen Umgebungsvariablen, insbesondere `WEATHER_API_KEY` und die lokalen Datenbank-Zugangsdaten, in einer nicht versionierten `.env`-Datei hinterlegt.
-
-```bash
-make up
-make smoke
-```
-
-Damit werden die Anwendung und PostgreSQL gestartet und anschliessend ein Smoke Test durchgeführt.
-
-Container stoppen:
-
-```bash
-make down
-```
-
-Das persistente PostgreSQL-Volume bleibt dabei erhalten.
+Ohne `DATABASE_URL` speichert die Anwendung Daten nur im Arbeitsspeicher; sie
+gehen beim Beenden verloren.
 
 ## 4. Tests und Codequalität
 
@@ -199,4 +216,4 @@ Weitere Informationen befinden sich in [MONITORING.md](MONITORING.md).
 
 ## 10. Projektstatus
 
-Die Anwendung sowie die wesentlichen Komponenten der DevOps-Kette wurden implementiert und getestet. Das Projekt befindet sich in der Abschlussphase mit Dokumentationsprüfung, Nachweisen und Vorbereitung des finalen Releases.
+Abgeschlossen. Die Anwendung und alle Komponenten der DevOps-Kette sind implementiert, getestet und dokumentiert. Abgabestand ist der Release [`v1.0.0`](https://github.com/SzaboIvan711/Weatherwatch/releases/tag/v1.0.0); die Selbsteinschätzung steht in [BEWERTUNG.md](BEWERTUNG.md), die Nachweise unter [`docs/nachweise/`](docs/nachweise/).

@@ -15,7 +15,7 @@ objektiv erfüllt oder nicht. Ist ein Kasten leer, fehlt Arbeit.
 - [x] `CONTRIBUTING.md` beschreibt GitHub Flow, Commit- und Selbstprüfungsregeln.
 - [x] Die Commit-Historie zeigt kontinuierliche Arbeit über die Wochen, nicht
       einen einzelnen Grosscommit.
-- [ ] Tag `v1.0.0` ist gesetzt und ein Release mit Anmerkungen ist veröffentlicht.
+- [x] Tag `v1.0.0` ist gesetzt und ein Release mit Anmerkungen ist veröffentlicht.
 
 ## Containerisierung
 
@@ -90,4 +90,4 @@ objektiv erfüllt oder nicht. Ist ein Kasten leer, fehlt Arbeit.
       als `BEWERTUNG.md` im Repository.
 - [x] Ein frischer Klon des Repositorys startet allein nach dem README.
 - [x] Der Einsatz von KI-Werkzeugen ist deklariert.
-- [ ] Tag `v1.0.0` ist gesetzt, Release mit Anmerkungen veröffentlicht.
+- [x] Tag `v1.0.0` ist gesetzt, Release mit Anmerkungen veröffentlicht.
