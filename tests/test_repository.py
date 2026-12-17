@@ -14,7 +14,7 @@ from app.repository import (
 )
 from tests.conftest import make_report
 
-T0 = datetime(2026, 11, 15, 12, 0, tzinfo=UTC)
+T0 = datetime.now(UTC) - timedelta(hours=1)
 UNREACHABLE_DSN = "postgresql://nobody:nothing@127.0.0.1:1/none"
 
 
