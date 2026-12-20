@@ -5,5 +5,5 @@ gunicorn==27.0.1
 psycopg[binary]==3.3.10
 psycopg-pool==3.3.4
 prometheus-flask-exporter==0.23.2
-prometheus-client==0.26.0
+prometheus-client==0.27.0
 requests==2.34.2
